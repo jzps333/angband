@@ -491,9 +491,15 @@ struct file_parser eff_parser = {
 
 static enum parser_error parse_pain_type(struct parser *p) {
 	struct monster_pain *h = parser_priv(p);
-	struct monster_pain *mp = mem_zalloc(sizeof *mp);
+	struct monster_pain *mp;
+	unsigned int idx = parser_getuint(p, "index");
+
+	/* z_info->mp_max is 16 bits and has to hold the highest index plus one. */
+	if (idx >= UINT16_MAX)
+		return PARSE_ERROR_OUT_OF_BOUNDS;
+	mp = mem_zalloc(sizeof *mp);
 	mp->next = h;
-	mp->pain_idx = parser_getuint(p, "index");
+	mp->pain_idx = idx;
 	parser_setpriv(p, mp);
 	return PARSE_ERROR_NONE;
 }

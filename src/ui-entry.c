@@ -1877,6 +1877,8 @@ static int hatch_embryo(struct embryonic_ui_entry *embryo)
 			if (embryo->entry->nlabel == 0) {
 				size_t nw;
 
+				/* May be set if a label failed to convert. */
+				mem_free(embryo->entry->label);
 				embryo->entry->label = mem_alloc(
 					(MAX_ENTRY_LABEL + 1) *
 					sizeof(*embryo->entry->label));
@@ -2336,6 +2338,7 @@ static errr finish_parse_ui_entry(struct parser *p)
 		if (entries[i]->nlabel == 0) {
 			size_t n;
 
+			mem_free(entries[i]->label);
 			entries[i]->label = mem_alloc((MAX_ENTRY_LABEL + 1) *
 				sizeof(*entries[i]->label));
 			n = text_mbstowcs(entries[i]->label, entries[i]->name,

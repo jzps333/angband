@@ -55,6 +55,20 @@ static int test_type0(void *state) {
 	ok;
 }
 
+static int test_type_bad0(void *state) {
+	struct parser *p = (struct parser*) state;
+	struct monster_pain *mp = (struct monster_pain*) parser_priv(p);
+	enum parser_error r = parser_parse(p, "type:65535");
+
+	/* z_info->mp_max can't hold that index plus one. */
+	eq(r, PARSE_ERROR_OUT_OF_BOUNDS);
+	ptreq(parser_priv(p), mp);
+	r = parser_parse(p, "type:70000");
+	eq(r, PARSE_ERROR_OUT_OF_BOUNDS);
+	ptreq(parser_priv(p), mp);
+	ok;
+}
+
 static int test_message0(void *state) {
 	const char *messages[] = {
 		"shrug[s] off the attack.",
@@ -124,6 +138,7 @@ const char *suite_name = "parse/pain";
 struct test tests[] = {
 	{ "missing_record_header", test_missing_record_header },
 	{ "type0", test_type0 },
+	{ "type_bad0", test_type_bad0 },
 	{ "message0", test_message0 },
 	{ "message_bad0", test_message_bad0 },
 	{ NULL, NULL }

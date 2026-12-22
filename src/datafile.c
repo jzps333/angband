@@ -56,6 +56,9 @@ errr run_parser(struct file_parser *fp) {
 				(r > 0 && r < PARSE_ERROR_MAX) ?
 				parser_error_str[r] : "unspecified error");
 		}
+	} else {
+		/* Release what init and run allocated; report the first error. */
+		(void) fp->finish(p);
 	}
 	return r;
 }

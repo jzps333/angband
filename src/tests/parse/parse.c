@@ -2,6 +2,8 @@
 
 #include "unit-test.h"
 
+#include "datafile.h"
+#include "mon-summon.h"
 #include "parser.h"
 #ifndef WINDOWS
 #include <locale.h>
@@ -584,6 +586,115 @@ static int test_char2(void *state) {
 	ok;
 }
 
+/* A minimal file_parser for checking how run_parser() uses its functions */
+static struct {
+	struct parser *p;
+	errr run_result, finish_result;
+	int run_count, finish_count;
+} fake;
+
+static struct parser *fake_init(void) {
+	fake.p = parser_new();
+	return fake.p;
+}
+
+static struct parser *fake_init_fail(void) {
+	return NULL;
+}
+
+static errr fake_run(struct parser *p) {
+	++fake.run_count;
+	return (p == fake.p) ? fake.run_result : PARSE_ERROR_INTERNAL;
+}
+
+static errr fake_finish(struct parser *p) {
+	errr r = (p == fake.p) ? fake.finish_result : PARSE_ERROR_INTERNAL;
+
+	++fake.finish_count;
+	parser_destroy(p);
+	return r;
+}
+
+static errr call_run_parser(struct parser *(*init)(void), errr run_result,
+		errr finish_result) {
+	struct file_parser fp = { "fake", init, fake_run, fake_finish, NULL };
+
+	fake.p = NULL;
+	fake.run_result = run_result;
+	fake.finish_result = finish_result;
+	fake.run_count = 0;
+	fake.finish_count = 0;
+	return run_parser(&fp);
+}
+
+static int test_run_parser_ok(void *state) {
+	errr r = call_run_parser(fake_init, PARSE_ERROR_NONE, PARSE_ERROR_NONE);
+
+	eq(r, PARSE_ERROR_NONE);
+	eq(fake.run_count, 1);
+	eq(fake.finish_count, 1);
+	ok;
+}
+
+static int test_run_parser_bad_init(void *state) {
+	errr r = call_run_parser(fake_init_fail, PARSE_ERROR_NONE,
+		PARSE_ERROR_NONE);
+
+	eq(r, PARSE_ERROR_GENERIC);
+	eq(fake.run_count, 0);
+	eq(fake.finish_count, 0);
+	ok;
+}
+
+static int test_run_parser_bad_run(void *state) {
+	errr r = call_run_parser(fake_init, PARSE_ERROR_INVALID_FLAG,
+		PARSE_ERROR_NONE);
+
+	eq(r, PARSE_ERROR_INVALID_FLAG);
+	eq(fake.run_count, 1);
+	eq(fake.finish_count, 1);
+
+	/* An error from finish does not hide the one from run. */
+	r = call_run_parser(fake_init, PARSE_ERROR_INVALID_FLAG,
+		PARSE_ERROR_TOO_FEW_ENTRIES);
+	eq(r, PARSE_ERROR_INVALID_FLAG);
+	eq(fake.run_count, 1);
+	eq(fake.finish_count, 1);
+	ok;
+}
+
+static int test_run_parser_bad_finish(void *state) {
+	errr r = call_run_parser(fake_init, PARSE_ERROR_NONE,
+		PARSE_ERROR_TOO_FEW_ENTRIES);
+
+	eq(r, PARSE_ERROR_TOO_FEW_ENTRIES);
+	eq(fake.run_count, 1);
+	eq(fake.finish_count, 1);
+	ok;
+}
+
+static errr run_bad_summon(struct parser *p) {
+	errr r = parser_parse(p, "name:ANIMAL");
+
+	if (!r) r = parser_parse(p, "fallback:MISSING");
+	return r ? r : PARSE_ERROR_UNDEFINED_DIRECTIVE;
+}
+
+/* A fallback that was not loaded must not trip up finish. */
+static int test_run_parser_bad_summon(void *state) {
+	struct file_parser fp = summon_parser;
+	errr r;
+
+	fp.run = run_bad_summon;
+	r = run_parser(&fp);
+	eq(r, PARSE_ERROR_UNDEFINED_DIRECTIVE);
+	eq(summon_name_to_idx("ANIMAL"), 0);
+	eq(summon_name_to_idx("MISSING"), -1);
+	eq(summon_fallback_type(0), -1);
+	fp.cleanup();
+	ok;
+}
+
 const char *suite_name = "parse/parser";
 struct test tests[] = {
 	{ "priv", test_priv },
@@ -628,6 +739,12 @@ struct test tests[] = {
 	{ "char2", test_char2 },
 
 	{ "baddir", test_baddir },
+
+	{ "run_parser_ok", test_run_parser_ok },
+	{ "run_parser_bad_init", test_run_parser_bad_init },
+	{ "run_parser_bad_run", test_run_parser_bad_run },
+	{ "run_parser_bad_finish", test_run_parser_bad_finish },
+	{ "run_parser_bad_summon", test_run_parser_bad_summon },
 
 	{ NULL, NULL }
 };

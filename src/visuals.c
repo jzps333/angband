@@ -776,7 +776,8 @@ static struct visuals_cycler *visuals_parse_context_convert(struct visuals_parse
 	}
 
 	/* Count the number of groups, based only on group name. */
-	while (context->group_names[group_count] != NULL) {
+	while (group_count < context->max_groups
+			&& context->group_names[group_count] != NULL) {
 		group_count++;
 	}
 
@@ -793,13 +794,15 @@ static struct visuals_cycler *visuals_parse_context_convert(struct visuals_parse
 		size_t cycle = 0;
 
 		/* Create a new group based with the number of actual cyles we have. */
-		while(context->group_cycles[cycle_offset + cycle_count] != NULL) {
+		while (cycle_count < VISUALS_CYCLES_MAX
+				&& context->group_cycles[cycle_offset + cycle_count] != NULL) {
 			cycle_count++;
 		}
 
 		cycle_group = visuals_cycle_group_new(context->group_names[group], cycle_count);
 
 		if (cycle_group == NULL) {
+			visuals_cycler_free(cycler);
 			return NULL;
 		}
 
@@ -809,6 +812,8 @@ static struct visuals_cycler *visuals_parse_context_convert(struct visuals_parse
 			cycle_group->cycles[cycle] = visuals_color_cycle_copy(old_cycle);
 
 			if (cycle_group->cycles[cycle] == NULL) {
+				visuals_cycle_group_free(cycle_group);
+				visuals_cycler_free(cycler);
 				return NULL;
 			}
 		}

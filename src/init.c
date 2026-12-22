@@ -2361,6 +2361,10 @@ static enum parser_error parse_body_slot(struct parser *p) {
 	if (!b) {
 		return PARSE_ERROR_MISSING_RECORD_HEADER;
 	}
+	n = lookup_flag(slots, parser_getsym(p, "slot"));
+	if (!n) {
+		return PARSE_ERROR_INVALID_FLAG;
+	}
 	/* Go to the last valid slot, then allocate a new one */
 	slot = b->slots;
 	if (!slot) {
@@ -2372,10 +2376,6 @@ static enum parser_error parse_body_slot(struct parser *p) {
 		slot = slot->next;
 	}
 
-	n = lookup_flag(slots, parser_getsym(p, "slot"));
-	if (!n) {
-		return PARSE_ERROR_INVALID_FLAG;
-	}
 	slot->type = n;
 	slot->name = string_make(parser_getsym(p, "name"));
 	b->count++;

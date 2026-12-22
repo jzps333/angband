@@ -434,6 +434,21 @@ static errr finish_parse_projection(struct parser *p) {
 		projection = projection->next;
 	}
 
+	/* Drop all the records if there is the wrong number of elements. */
+	if (element_count + 1 != (int) N_ELEMENTS(element_names)) {
+		for (projection = parser_priv(p); projection; projection = next) {
+			next = projection->next;
+			string_free(projection->name);
+			string_free(projection->type);
+			string_free(projection->desc);
+			string_free(projection->lash_desc);
+			string_free(projection->player_desc);
+			string_free(projection->blind_desc);
+			mem_free(projection);
+		}
+		z_info->projection_max = 0;
+	}
+
 	if (element_count + 1 < (int) N_ELEMENTS(element_names)) {
 		parser_destroy(p);
 		plog_fmt("Too few elements in projection.txt!  Expected %d "
